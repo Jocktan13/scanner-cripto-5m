@@ -1,6 +1,10 @@
-let pares = JSON.parse(localStorage.getItem('paresCripto')) || [
-  'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT'
+const PARES_PADRAO = [
+  'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT',
+  'DOGEUSDT', 'SUIUSDT', '1000PEPEUSDT', 'WIFUSDT', 'AVAXUSDT',
+  'LINKUSDT', 'NEARUSDT', 'ADAUSDT', 'TONUSDT', 'APTUSDT'
 ];
+
+let pares = JSON.parse(localStorage.getItem('paresCripto')) || [...PARES_PADRAO];
 let somAtivo = false;
 let ultimoAlerta = {};
 
@@ -9,6 +13,12 @@ function ativarSom() {
   const btn = document.getElementById('btnSom');
   btn.textContent = somAtivo ? '🔊 Som Ativado' : '🔇 Ativar Alerta Sonoro';
   if (somAtivo) tocarBip();
+}
+
+function restaurarPadrao() {
+  pares = [...PARES_PADRAO];
+  localStorage.setItem('paresCripto', JSON.stringify(pares));
+  atualizarScanner();
 }
 
 function tocarBip() {
@@ -116,39 +126,52 @@ async function analisarPar(par) {
 }
 
 async function atualizarScanner() {
-  const tbody = document.getElementById('tabelaPares');
+  const grade = document.getElementById('gradePares');
   const status = document.getElementById('statusAtualizacao');
   
   try {
-    const resultados = await Promise.all(pares.map(par => analisarPar(par).catch(() => null)));
-    tbody.innerHTML = '';
+    const brutos = await Promise.all(pares.map(par => analisarPar(par).catch(() => null)));
+    const resultados = brutos.filter(r => r !== null);
+
+    // Coloca os pares com sinal ativo primeiro no topo da tela
+    resultados.sort((a, b) => (b.gatilho5m ? 1 : 0) - (a.gatilho5m ? 1 : 0));
+
+    grade.innerHTML = '';
 
     resultados.forEach(res => {
-      if (!res) return;
-      const tr = document.createElement('tr');
+      const card = document.createElement('div');
+      card.className = 'card-par';
 
-      const badge1h = res.tendencia1h === 'LONG' ? '<span class="badge long">ALTA (LONG)</span>' :
-                      res.tendencia1h === 'SHORT' ? '<span class="badge short">BAIXA (SHORT)</span>' :
-                      '<span class="badge neutro">LATERAL</span>';
-
-      const badge15m = res.zona15m ? '<span class="badge long">NA ZONA EMA</span>' : '<span class="badge neutro">AGUARDANDO</span>';
-      
-      const badge5m = res.gatilho5m ? `<span class="badge gatilho">⚡ GATILHO ${res.tendencia1h}!</span>` : '<span class="badge neutro">-</span>';
+      let textoGatilho = 'AGUARDANDO GATILHO';
+      if (res.gatilho5m && res.tendencia1h === 'LONG') {
+        card.classList.add('sinal-long');
+        textoGatilho = '🟢 COMPRA (LONG)';
+      } else if (res.gatilho5m && res.tendencia1h === 'SHORT') {
+        card.classList.add('sinal-short');
+        textoGatilho = '🔴 VENDA (SHORT)';
+      }
 
       if (res.gatilho5m && ultimoAlerta[res.par] !== Math.floor(Date.now() / 300000)) {
         tocarBip();
         ultimoAlerta[res.par] = Math.floor(Date.now() / 300000);
       }
 
-      tr.innerHTML = `
-        <td><strong>${res.par}</strong></td>
-        <td>$${res.precoAtual}</td>
-        <td>${badge1h}</td>
-        <td>${badge15m}</td>
-        <td>${badge5m}</td>
-        <td><button class="btn-remover" onclick="removerPar('${res.par}')">X</button></td>
+      const texto1h = res.tendencia1h === 'LONG' ? '📈 Alta' : res.tendencia1h === 'SHORT' ? '📉 Baixa' : '➖ Lateral';
+      const texto15m = res.zona15m ? '✅ Na Zona EMA' : '⏳ Aguardando';
+
+      card.innerHTML = `
+        <div class="topo-card">
+          <span class="nome-par">${res.par}</span>
+          <button class="btn-remover" onclick="removerPar('${res.par}')">X</button>
+        </div>
+        <div class="preco-par">$${res.precoAtual}</div>
+        <div class="info-tempos">
+          <div><strong>1H:</strong> ${texto1h}</div>
+          <div><strong>15M:</strong> ${texto15m}</div>
+        </div>
+        <div class="status-gatilho">${textoGatilho}</div>
       `;
-      tbody.appendChild(tr);
+      grade.appendChild(card);
     });
 
     status.textContent = `Última atualização: ${new Date().toLocaleTimeString()} (ciclo de 15s)`;
