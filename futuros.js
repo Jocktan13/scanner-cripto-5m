@@ -31,21 +31,26 @@ function calcVWAP(velas) {
   }
   return vol > 0 ? pv / vol : velas[velas.length - 1].c;
 }
-
 async function fetchKlines(simb, intv, lim, startMs) {
   try {
-    let url = `https://binance.vision{simb}&interval=${intv}&limit=${lim}`;
-    if (startMs) url += `&startTime=${startMs}`;
-    const r = await fetch(url);
+    var base = ['https:/', 'data-api.binance.vision', 'api', 'v3', 'klines'].join('/');
+    var u = new URL(base);
+    u.searchParams.set('symbol', simb);
+    u.searchParams.set('interval', intv);
+    u.searchParams.set('limit', String(lim));
+    if (startMs) u.searchParams.set('startTime', String(startMs));
+    var r = await fetch(u.toString());
     if (!r.ok) return null;
-    const j = await r.json();
-    return Array.isArray(j) ? j.map(v => ({
-      o: parseFloat(v[1]), h: parseFloat(v[2]), l: parseFloat(v[3]), c: parseFloat(v[4]), vol: parseFloat(v[5])
-    })) : null;
+    var j = await r.json();
+    return Array.isArray(j) ? j.map(function(v) {
+      return { o: parseFloat(v[1]), h: parseFloat(v[2]), l: parseFloat(v[3]), c: parseFloat(v[4]), vol: parseFloat(v[5]) };
+    }) : null;
   } catch (e) {
     return null;
   }
 }
+
+
 
 function avaliarConfluencia(v5, v15, v1h) {
   if (!v5 || v5.length < 25 || !v15 || v15.length < 25 || !v1h || v1h.length < 25) return null;
