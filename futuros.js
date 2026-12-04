@@ -133,7 +133,7 @@ async function rodar() {
   }
 
   if (alertas.length > 0) {
-    await fetch(`https://ntfy.sh{TOPICO_NTFY}`, {
+    await fetch(`https://ntfy.sh{radar_cripto_jocktan_2026}`, {
       method: 'POST',
       headers: {
         'Title': `Futuros 5M (${alertas.length} sinal)`,
