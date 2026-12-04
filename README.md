@@ -1,0 +1,1 @@
+# scanner-cripto-5m
