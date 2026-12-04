@@ -79,3 +79,260 @@
   <div class="scan-grid" id="painelTodos"></div>
 </div>
 <div class="card"><button id="bLive" class="btn" onclick="toggleLive()">🔔 Ativar Monitor Futuros Pro + Som</button></div>
+<script>
+var BASE_PARES = [
+  'BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT',
+  'LTCUSDT','BCHUSDT','NEARUSDT','APTUSDT','OPUSDT','ARBUSDT','INJUSDT','SUIUSDT','TIAUSDT','PEPEUSDT'
+];
+var extras = JSON.parse(localStorage.getItem('futuros_extras') || '[]');
+var PARES = BASE_PARES.concat(extras);
+var timer = null, par = 'BTCUSDT', segRest = 300, ultBloco = null, alertaChave = '';
+var cooldownMap = JSON.parse(localStorage.getItem('futuros_cooldown') || '{}');
+
+function saveCfg() {
+  localStorage.setItem('futuros_ntfy', document.getElementById('inpNtfy').value.trim());
+  localStorage.setItem('futuros_banca', document.getElementById('inpBanca').value);
+  localStorage.setItem('futuros_risco', document.getElementById('inpRisco').value);
+  analisar();
+}
+function pushNtfy(tit, msg) {
+  var t = localStorage.getItem('futuros_ntfy') || '';
+  if (!t) return;
+  try {
+    fetch(['https:/', 'ntfy.sh', t].join('/'), {
+      method: 'POST', headers: { 'Title': tit, 'Priority': 'high', 'Tags': 'dart' }, body: msg
+    });
+  } catch (e) {}
+}
+function testNtfy() {
+  saveCfg();
+  var t = localStorage.getItem('futuros_ntfy') || '';
+  if (!t) { alert('Digite o tópico ntfy primeiro.'); return; }
+  pushNtfy('Teste Futuros Pro', 'Confluencia 1H+15M+5M conectada!');
+  alert('Teste enviado para ntfy.sh/' + t);
+}
+function drawCoins(map) {
+  var h = '';
+  for (var i = 0; i < PARES.length; i++) {
+    var s = PARES[i], cls = s === par ? 'cbtn c-on' : (map && map[s] === 'LONG' ? 'cbtn c-long' : (map && map[s] === 'SHORT' ? 'cbtn c-short' : 'cbtn'));
+    h += '<button class="' + cls + '" onclick="setPar(\'' + s + '\')">' + s.replace('USDT', '') + '</button>';
+  }
+  document.getElementById('boxCoins').innerHTML = h;
+  document.getElementById('titRadar').innerText = '📡 Radar Confluência (' + PARES.length + ' Pares)';
+}
+async function addPar() {
+  var inp = document.getElementById('inpPar'), v = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!v) return;
+  if (!v.endsWith('USDT')) v += 'USDT';
+  if (PARES.indexOf(v) !== -1) { inp.value = ''; setPar(v); return; }
+  var teste = await fetchKlines(v, '5m', 10);
+  if (!teste) { alert('Par inválido na Binance.'); return; }
+  extras.push(v); localStorage.setItem('futuros_extras', JSON.stringify(extras));
+  PARES.push(v); inp.value = ''; setPar(v);
+}
+function setPar(p) {
+  par = p; drawCoins();
+  document.getElementById('titPar').innerText = p.replace('USDT', '/USDT') + ' • Futuros Pro';
+  analisar();
+}
+function beep() {
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, ctx.currentTime);
+    g.gain.setValueAtTime(0.25, ctx.currentTime); o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+function tick() {
+  var ag = Date.now(), bl = Math.floor(ag / 300000), rest = 300000 - (ag % 300000);
+  segRest = Math.floor(rest / 1000);
+  var m = String(Math.floor(rest / 60000)).padStart(2, '0'), s = String(Math.floor((rest % 60000) / 1000)).padStart(2, '0');
+  var el = document.getElementById('relogio');
+  el.innerText = m + ':' + s; el.className = segRest <= 75 ? 'timer urgent' : 'timer';
+  if (ultBloco !== null && bl !== ultBloco) setTimeout(analisar, 1200);
+  ultBloco = bl;
+}
+function usd(v) {
+  var d = v < 0.001 ? 8 : (v < 1 ? 5 : (v < 10 ? 4 : 2));
+  return 'US$ ' + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+async function fetchKlines(simb, intv, lim, startMs) {
+  try {
+    var u = new URL(['https:/', 'data-api.binance.vision', 'api', 'v3', 'klines'].join('/'));
+    u.searchParams.set('symbol', simb); u.searchParams.set('interval', intv); u.searchParams.set('limit', String(lim));
+    if (startMs) u.searchParams.set('startTime', String(startMs));
+    var r = await fetch(u.toString());
+    if (!r.ok) return null;
+    var j = await r.json();
+    return Array.isArray(j) ? j.map(function(v) {
+      return { o: parseFloat(v.at(1)), h: parseFloat(v.at(2)), l: parseFloat(v.at(3)), c: parseFloat(v.at(4)), vol: parseFloat(v.at(5)) };
+    }) : null;
+  } catch (e) { return null; }
+}
+function calcEMA(velas, per) {
+  var k = 2 / (per + 1), ema = velas[0].c;
+  for (var i = 1; i < velas.length; i++) ema = velas[i].c * k + ema * (1 - k);
+  return ema;
+}
+function calcVWAP(velas) {
+  var pv = 0, vol = 0;
+  for (var i = 0; i < velas.length; i++) {
+    var tp = (velas[i].h + velas[i].l + velas[i].c) / 3;
+    pv += tp * velas[i].vol; vol += velas[i].vol;
+  }
+  return vol > 0 ? pv / vol : velas[velas.length - 1].c;
+}
+function avaliarConfluencia(simb, v5, v15, v1h) {
+  if (!v5 || v5.length < 25 || !v15 || v15.length < 25 || !v1h || v1h.length < 25) return null;
+  var ult = v5[v5.length - 1];
+  var ema9 = calcEMA(v5.slice(-20), 9), ema21 = calcEMA(v5.slice(-30), 21);
+  var vwap = calcVWAP(v5);
+  var ema15 = calcEMA(v15.slice(-30), 21), ema1h = calcEMA(v1h.slice(-30), 21);
+  var t15 = v15[v15.length - 1].c >= ema15 ? 'ALTA' : 'BAIXA';
+  var t1h = v1h[v1h.length - 1].c >= ema1h ? 'ALTA' : 'BAIXA';
+
+  var s12 = v5.slice(-13, -1), sRng = 0, sVol = 0, min12 = Infinity, max12 = -Infinity;
+  for (var i = 0; i < s12.length; i++) {
+    sRng += (s12[i].h - s12[i].l); sVol += s12[i].vol;
+    if (s12[i].l < min12) min12 = s12[i].l;
+    if (s12[i].h > max12) max12 = s12[i].h;
+  }
+  var medRng = sRng / 12, medVol = sVol / 12;
+  var rng = Math.max(ult.h - ult.l, 0.00000001), pctCorpo = Math.abs(ult.c - ult.o) / rng;
+  var pavInf = (Math.min(ult.o, ult.c) - ult.l) / rng, pavSup = (ult.h - Math.max(ult.o, ult.c)) / rng;
+
+  var sinal = null;
+  // Exige Confluência Tripla: 1H + 15M + 5M acima/abaixo da VWAP
+  if (t1h === 'ALTA' && t15 === 'ALTA' && ult.c >= vwap) {
+    if (ult.c > ult.o && rng >= medRng * 1.15 && pctCorpo >= 0.65 && ult.vol >= medVol * 1.25 && ult.c > max12) {
+      sinal = { lado: 'LONG', setup: 'Rompimento c/ Volume', stop: ult.l - medRng * 0.25 };
+    } else if (ult.l <= ema21 + medRng * 0.25 && ult.c > ema9 && pavInf >= 0.45 && ult.c > ult.o) {
+      sinal = { lado: 'LONG', setup: 'Pullback EMA21/VWAP', stop: ult.l - medRng * 0.3 };
+    } else if (ult.l < min12 && ult.c > min12 && pavInf >= 0.50) {
+      sinal = { lado: 'LONG', setup: 'Sweep de Liquidez', stop: ult.l - medRng * 0.25 };
+    }
+  }
+  if (!sinal && t1h === 'BAIXA' && t15 === 'BAIXA' && ult.c <= vwap) {
+    if (ult.c < ult.o && rng >= medRng * 1.15 && pctCorpo >= 0.65 && ult.vol >= medVol * 1.25 && ult.c < min12) {
+      sinal = { lado: 'SHORT', setup: 'Rompimento Baixa c/ Vol', stop: ult.h + medRng * 0.25 };
+    } else if (ult.h >= ema21 - medRng * 0.25 && ult.c < ema9 && pavSup >= 0.45 && ult.c < ult.o) {
+      sinal = { lado: 'SHORT', setup: 'Pullback EMA21/VWAP', stop: ult.h + medRng * 0.3 };
+    } else if (ult.h > max12 && ult.c < max12 && pavSup >= 0.50) {
+      sinal = { lado: 'SHORT', setup: 'Sweep de Topo', stop: ult.h + medRng * 0.25 };
+    }
+  }
+
+  // Verifica trava Anti-Overtrading (30 minutos = 1800000 ms)
+  var emCooldown = cooldownMap[simb] && (Date.now() - cooldownMap[simb]) < 1800000;
+
+  if (sinal) {
+    var banca = parseFloat(document.getElementById('inpBanca').value) || 100;
+    var riscoPct = parseFloat(document.getElementById('inpRisco').value) || 1.5;
+    var riscoUSD = banca * (riscoPct / 100);
+    var distPreco = Math.max(Math.abs(ult.c - sinal.stop), medRng * 0.5);
+    var distPct = distPreco / ult.c;
+
+    sinal.entrada = ult.c;
+    sinal.stop = sinal.lado === 'LONG' ? ult.c - distPreco : ult.c + distPreco;
+    sinal.alvo = sinal.lado === 'LONG' ? ult.c + distPreco * 2 : ult.c - distPreco * 2;
+    sinal.posicaoTotal = riscoUSD / distPct;
+    sinal.riscoUSD = riscoUSD;
+    // Alavancagem segura: metade do limite de liquidação para evitar violinada
+    sinal.alavMax = Math.max(1, Math.min(10, Math.floor(0.5 / distPct)));
+    sinal.emCooldown = emCooldown;
+  }
+  return { preco: ult.c, t1h: t1h, t15: t15, vwap: vwap, ema21: ema21, sinal: sinal, emCooldown: emCooldown };
+}
+
+async function analisar() {
+  var d = new Date(), iniDia = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0);
+  var bloco = Math.floor(Date.now() / 300000);
+  var ativos = [], map = {}, grid = '';
+
+  var tarefas = PARES.map(async function(s) {
+    var v5 = await fetchKlines(s, '5m', 300, iniDia);
+    var v15 = await fetchKlines(s, '15m', 35);
+    var v1h = await fetchKlines(s, '1h', 35);
+    return { simb: s, res: avaliarConfluencia(s, v5, v15, v1h) };
+  });
+
+  var lista = await Promise.all(tarefas);
+  for (var i = 0; i < lista.length; i++) {
+    var item = lista[i], s = item.simb, r = item.res;
+    if (!r) continue;
+    var tag = '--';
+    if (r.sinal && !r.emCooldown && segRest <= 75) {
+      ativos.push({ simb: s, sig: r.sinal });
+      map[s] = r.sinal.lado;
+      tag = r.sinal.lado === 'LONG' ? '🟢 LONG' : '🔴 SHORT';
+    } else if (r.emCooldown) {
+      tag = '⏸️ 30m';
+    } else if (r.t1h === r.t15) {
+      tag = r.t1h === 'ALTA' ? '1H+15 ▲' : '1H+15 ▼';
+    } else {
+      tag = 'Diverg.';
+    }
+    grid += '<div class="scan-item" onclick="setPar(\'' + s + '\')"><strong>' + s.replace('USDT', '') + '</strong><span>' + tag + '</span></div>';
+
+    if (s === par) {
+      document.getElementById('preco').innerText = usd(r.preco);
+      var okVwap = (r.t1h === 'ALTA' && r.preco >= r.vwap) || (r.t1h === 'BAIXA' && r.preco <= r.vwap);
+      document.getElementById('indicadores').innerHTML =
+        '<span class="bdg ' + (r.t1h === 'ALTA' ? 'b-up' : 'b-dn') + '">1H: ' + r.t1h + '</span>' +
+        '<span class="bdg ' + (r.t15 === 'ALTA' ? 'b-up' : 'b-dn') + '">15M: ' + r.t15 + '</span>' +
+        '<span class="bdg ' + (okVwap ? 'b-up' : 'b-dn') + '">VWAP: ' + usd(r.vwap) + '</span>';
+
+      var box = document.getElementById('alerta');
+      if (r.sinal && !r.emCooldown) {
+        box.className = r.sinal.lado === 'LONG' ? 'alert sig-long' : 'alert sig-short';
+        box.innerHTML = '<strong>🚨 ' + r.sinal.lado + ' • ' + r.sinal.setup + ' (' + segRest + 's)!</strong><br>Confluência 1H + 15M + VWAP confirmada.';
+        document.getElementById('pEnt').innerText = usd(r.sinal.entrada);
+        document.getElementById('pStop').innerText = usd(r.sinal.stop);
+        document.getElementById('pAlvo').innerText = usd(r.sinal.alvo);
+        document.getElementById('pPos').innerText = 'US$ ' + r.sinal.posicaoTotal.toFixed(1);
+        document.getElementById('pAlav').innerText = 'Máx ' + r.sinal.alavMax + 'x';
+        document.getElementById('pLoss').innerText = '-US$ ' + r.sinal.riscoUSD.toFixed(2);
+      } else if (r.emCooldown) {
+        box.className = 'alert';
+        box.innerHTML = '⏸️ <strong>Trava Anti-Overtrading:</strong> ' + s.replace('USDT', '/USDT') + ' disparou sinal recentemente. Aguardando 30 min para evitar entradas repetidas.';
+      } else {
+        box.className = 'alert';
+        var msgConf = r.t1h !== r.t15 ? '1H (' + r.t1h + ') e 15M (' + r.t15 + ') divergentes — sem entrada.' : '1H e 15M alinhados em ' + r.t1h + '. Aguardando gatilho no 5M.';
+        box.innerHTML = '📡 <strong>' + s.replace('USDT', '/USDT') + ':</strong> ' + msgConf;
+        document.getElementById('pEnt').innerText = '--'; document.getElementById('pStop').innerText = '--'; document.getElementById('pAlvo').innerText = '--';
+        document.getElementById('pPos').innerText = '--'; document.getElementById('pAlav').innerText = '--'; document.getElementById('pLoss').innerText = '--';
+      }
+    }
+  }
+
+  drawCoins(map);
+  document.getElementById('painelTodos').innerHTML = grid;
+
+  if (ativos.length > 0 && timer) {
+    var nomes = ativos.map(function(a) {
+      cooldownMap[a.simb] = Date.now();
+      return a.simb.replace('USDT', '') + ' (' + a.sig.lado + ' | Pos: $' + a.sig.posicaoTotal.toFixed(0) + ' | Alav máx: ' + a.sig.alavMax + 'x)';
+    }).join('\n');
+    localStorage.setItem('futuros_cooldown', JSON.stringify(cooldownMap));
+    var chave = bloco + '_' + nomes;
+    if (alertaChave !== chave) {
+      beep();
+      if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
+      pushNtfy('Futuros Pro (' + segRest + 's)', nomes);
+      alertaChave = chave;
+    }
+  }
+}
+
+function toggleLive() {
+  var b = document.getElementById('bLive');
+  if (timer) { clearInterval(timer); timer = null; b.innerText = '🔔 Ativar Monitor Futuros Pro + Som'; b.className = 'btn'; }
+  else { beep(); analisar(); timer = setInterval(analisar, 8000); b.innerText = '🔊 Monitor Confluência Ativo (8s)'; b.className = 'btn btn-on'; }
+}
+document.getElementById('inpNtfy').value = localStorage.getItem('futuros_ntfy') || '';
+document.getElementById('inpBanca').value = localStorage.getItem('futuros_banca') || '100';
+document.getElementById('inpRisco').value = localStorage.getItem('futuros_risco') || '1.5';
+drawCoins(); setInterval(tick, 1000); tick(); analisar();
+</script>
+</body>
+</html>
