@@ -1,5 +1,5 @@
 
-const TOPICO_NTFY = 'SEU_TOPICO_NTFY';
+const TOPICO_NTFY = 'radar_cripto_jocktan_2026';
 const BANCA_USDT = 100;
 const RISCO_PCT = 1.5;
 
