@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor Futuros Cripto (1H • 15M • 5M)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>⚡ Scanner Futuros Cripto</h1>
+    <p>Alinhamento Multi-Timeframe: <strong>1H (Direção)</strong> + <strong>15M (Zona)</strong> + <strong>5M (Gatilho)</strong></p>
+    <div class="controles">
+      <input type="text" id="novoPar" placeholder="Ex: XRPUSDT, DOGEUSDT..." />
+      <button onclick="adicionarPar()">+ Adicionar Par</button>
+      <button id="btnSom" onclick="ativarSom()">🔇 Ativar Alerta Sonoro</button>
+    </div>
+    <div id="statusAtualizacao">Carregando dados da Binance Futures...</div>
+  </header>
+
+  <main>
+    <table>
+      <thead>
+        <tr>
+          <th>Par (USDT)</th>
+          <th>Preço Atual</th>
+          <th>1H (Tendência)</th>
+          <th>15M (Correção/Zona)</th>
+          <th>5M (Gatilho)</th>
+          <th>Ação</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaPares"></tbody>
+    </table>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
