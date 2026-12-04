@@ -1,28 +1,81 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Monitor Futuros Cripto (1H • 15M • 5M)</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Futuros 5M • Confluência Pro</title>
+<style>
+  body { font-family: sans-serif; background: #0b0e11; color: #eaecef; margin: 0; padding: 14px; display: flex; flex-direction: column; align-items: center; }
+  .card { background: #1e2329; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; margin-bottom: 12px; box-sizing: border-box; }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  h2 { margin: 0; color: #f0b90b; font-size: 1.02rem; }
+  .timer { background: #2b3139; color: #f0b90b; padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+  .urgent { background: #4a1c24; color: #f6465d; border: 1px solid #f6465d; }
+  .add-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .inp { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; color: #eaecef; font-size: 0.82rem; min-width: 0; }
+  .abtn { padding: 8px 12px; border-radius: 6px; border: none; background: #f0b90b; color: #0b0e11; font-weight: bold; font-size: 0.82rem; cursor: pointer; }
+  .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .rlbl { font-size: 0.72rem; color: #848e9c; margin-bottom: 3px; display: block; }
+  .coins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-height: 110px; overflow-y: auto; margin-bottom: 10px; }
+  .cbtn { padding: 6px 2px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; color: #848e9c; font-size: 0.72rem; font-weight: bold; cursor: pointer; }
+  .c-on { border-color: #f0b90b; color: #f0b90b; background: rgba(240,185,11,0.18); }
+  .c-long { border-color: #0ecb81; color: #fff; background: rgba(14,203,129,0.28); }
+  .c-short { border-color: #f6465d; color: #fff; background: rgba(246,70,93,0.28); }
+  .price { font-size: 1.8rem; font-weight: bold; margin: 6px 0; }
+  .badges { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .bdg { background: #161a1e; border: 1px solid #2b3139; padding: 4px 7px; border-radius: 5px; font-size: 0.73rem; font-weight: bold; }
+  .b-up { color: #0ecb81; border-color: #0ecb81; }
+  .b-dn { color: #f6465d; border-color: #f6465d; }
+  .alert { padding: 14px; border-radius: 10px; background: #161a1e; border: 1px solid #2b3139; font-size: 0.86rem; line-height: 1.45; margin-top: 8px; }
+  .sig-long { border-color: #0ecb81; background: rgba(14,203,129,0.2); }
+  .sig-short { border-color: #f6465d; background: rgba(246,70,93,0.2); }
+  .trade-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; text-align: center; }
+  .tbox { background: #161a1e; padding: 8px 4px; border-radius: 7px; border: 1px solid #2b3139; }
+  .tlbl { font-size: 0.68rem; color: #848e9c; }
+  .tval { font-size: 0.84rem; font-weight: bold; margin-top: 2px; }
+  .scan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 150px; overflow-y: auto; margin-top: 8px; font-size: 0.74rem; }
+  .scan-item { background: #161a1e; padding: 6px 7px; border-radius: 6px; border: 1px solid #2b3139; display: flex; justify-content: space-between; cursor: pointer; }
+  .info { font-size: 0.75rem; color: #848e9c; margin-top: 6px; line-height: 1.4; }
+  .btn { width: 100%; padding: 13px; border: none; border-radius: 8px; background: #f0b90b; color: #0b0e11; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
+  .btn-on { background: #0ecb81; color: #fff; }
+</style>
 </head>
 <body>
-  <header>
-    <h1>⚡ Scanner Futuros Cripto</h1>
-    <p>Monitoramento <strong>1H</strong> + <strong>15M</strong> + <strong>5M</strong> (Verde = Alta | Vermelho = Baixa)</p>
-    <div class="controles">
-      <input type="text" id="novoPar" placeholder="Ex: FETUSDT, OPUSDT..." />
-      <button onclick="adicionarPar()">+ Adicionar Par</button>
-      <button id="btnSom" onclick="ativarSom()">🔇 Ativar Alerta Sonoro</button>
-      <button id="btnReset" onclick="restaurarPadrao()">🔄 Restaurar 15 Pares</button>
-    </div>
-    <div id="statusAtualizacao">Carregando dados da Binance Futures...</div>
-  </header>
-
-  <main>
-    <div id="gradePares" class="grade-pares"></div>
-  </main>
-
-  <script src="app.js"></script>
-</body>
-</html>
+<div class="card">
+  <div class="risk-grid">
+    <div><span class="rlbl">Minha Banca (USDT)</span><input id="inpBanca" class="inp" type="number" value="100" onchange="saveCfg()"></div>
+    <div><span class="rlbl">Risco p/ Trade (%)</span><input id="inpRisco" class="inp" type="number" step="0.5" value="1.5" onchange="saveCfg()"></div>
+  </div>
+  <div class="add-row">
+    <input id="inpPar" class="inp" style="text-transform:uppercase" type="text" placeholder="Add par (ex: SUI ou PEPE)">
+    <button class="abtn" onclick="addPar()">+ Par</button>
+  </div>
+  <div class="add-row">
+    <input id="inpNtfy" class="inp" type="text" placeholder="Tópico ntfy (ex: futuros_jocktan)" onchange="saveCfg()">
+    <button class="abtn" onclick="testNtfy()">Testar</button>
+  </div>
+  <div class="coins" id="boxCoins"></div>
+  <div class="row"><h2 id="titPar">BTC/USDT • Futuros Pro</h2><div class="timer" id="relogio">00:00</div></div>
+  <div class="price" id="preco">Carregando...</div>
+  <div class="badges" id="indicadores"></div>
+</div>
+<div class="card">
+  <h2>🎯 Confluência (1H + 15M + 5M) & Gestão</h2>
+  <div class="alert" id="alerta">Verificando alinhamento triplo (1H + 15M + 5M)...</div>
+  <div class="trade-box">
+    <div class="tbox"><div class="tlbl">ENTRADA</div><div class="tval" id="pEnt">--</div></div>
+    <div class="tbox"><div class="tlbl" style="color:#f6465d">STOP LOSS</div><div class="tval" id="pStop" style="color:#f6465d">--</div></div>
+    <div class="tbox"><div class="tlbl" style="color:#0ecb81">ALVO (1:2)</div><div class="tval" id="pAlvo" style="color:#0ecb81">--</div></div>
+  </div>
+  <div class="trade-box" style="margin-top:6px;">
+    <div class="tbox"><div class="tlbl">POSIÇÃO TOTAL</div><div class="tval" id="pPos" style="color:#f0b90b">--</div></div>
+    <div class="tbox"><div class="tlbl">ALAVANC. MÁX</div><div class="tval" id="pAlav">--</div></div>
+    <div class="tbox"><div class="tlbl">RISCO EM US$</div><div class="tval" id="pLoss">--</div></div>
+  </div>
+  <div class="info">Anti-Overtrading ativo: trava de 30 min por ativo após sinal + exigência de confluência tripla.</div>
+</div>
+<div class="card">
+  <h2 id="titRadar">📡 Radar Confluência (20 Pares)</h2>
+  <div class="scan-grid" id="painelTodos"></div>
+</div>
+<div class="card"><button id="bLive" class="btn" onclick="toggleLive()">🔔 Ativar Monitor Futuros Pro + Som</button></div>
