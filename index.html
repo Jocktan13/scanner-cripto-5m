@@ -324,15 +324,36 @@ async function analisar() {
   }
 }
 
+
 function toggleLive() {
   var b = document.getElementById('bLive');
-  if (timer) { clearInterval(timer); timer = null; b.innerText = '🔔 Ativar Monitor Futuros Pro + Som'; b.className = 'btn'; }
-  else { beep(); analisar(); timer = setInterval(analisar, 8000); b.innerText = '🔊 Monitor Confluência Ativo (8s)'; b.className = 'btn btn-on'; }
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+    b.innerText = '🔕 Som Pausado (ntfy Continua Ativo)';
+    b.className = 'btn';
+  } else {
+    beep();
+    analisar();
+    timer = setInterval(analisar, 8000);
+    b.innerText = '🔊 Monitor + Som + ntfy Ativos (8s)';
+    b.className = 'btn btn-on';
+  }
 }
+
 document.getElementById('inpNtfy').value = localStorage.getItem('futuros_ntfy') || '';
 document.getElementById('inpBanca').value = localStorage.getItem('futuros_banca') || '100';
 document.getElementById('inpRisco').value = localStorage.getItem('futuros_risco') || '1.5';
-drawCoins(); setInterval(tick, 1000); tick(); analisar();
+
+drawCoins();
+setInterval(tick, 1000);
+tick();
+
+// Já inicia a varredura e os envios para o ntfy automaticamente sem precisar clicar no botão
+analisar();
+timer = setInterval(analisar, 8000);
+document.getElementById('bLive').innerText = '🔊 Monitor + ntfy Ativos (Toque p/ Som)';
+document.getElementById('bLive').className = 'btn btn-on';
 </script>
 </body>
 </html>
