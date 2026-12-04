@@ -9,7 +9,7 @@ body {
   background-color: #0d1117;
   color: #c9d1d9;
   padding: 20px;
-  max-width: 1100px;
+  max-width: 1200px;
   margin: 0 auto;
 }
 
@@ -51,59 +51,116 @@ button {
 }
 
 button:hover {
-  background: #2ea043;
+  opacity: 0.9;
 }
 
-#btnSom {
-  background: #1f6feb;
-}
+#btnSom { background: #1f6feb; }
+#btnReset { background: #6e7681; }
 
 #statusAtualizacao {
-  margin-top: 10px;
+  margin-top: 12px;
   font-size: 0.85rem;
   color: #8b949e;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
+/* Grade de Botões/Cartões das Moedas */
+.grade-pares {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.card-par {
   background: #161b22;
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-th, td {
-  padding: 14px;
-  text-align: center;
-  border-bottom: 1px solid #21262d;
-}
-
-th {
-  background: #1f242c;
-  color: #8b949e;
-  font-size: 0.9rem;
-}
-
-.badge {
-  padding: 5px 10px;
+  border: 2px solid #30363d;
   border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: bold;
-  display: inline-block;
+  padding: 16px;
+  position: relative;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.long { background: rgba(46, 160, 67, 0.2); color: #3fb950; border: 1px solid #3fb950; }
-.short { background: rgba(248, 81, 73, 0.2); color: #f85149; border: 1px solid #f85149; }
-.neutro { background: rgba(139, 148, 158, 0.15); color: #8b949e; }
-.gatilho { background: #d29922; color: #0d1117; animation: piscar 1.2s infinite; }
+/* SINAL DE ALTA (BOTÃO VERDE) */
+.card-par.sinal-long {
+  background: #14532d;
+  border-color: #22c55e;
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.45);
+  animation: pulsarVerde 1.5s infinite;
+}
+
+/* SINAL DE BAIXA (BOTÃO VERMELHO) */
+.card-par.sinal-short {
+  background: #7f1d1d;
+  border-color: #ef4444;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+  animation: pulsarVermelho 1.5s infinite;
+}
+
+.topo-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nome-par {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.preco-par {
+  font-size: 1rem;
+  font-weight: bold;
+  color: #e2e8f0;
+}
+
+.info-tempos {
+  font-size: 0.82rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.status-gatilho {
+  text-align: center;
+  padding: 8px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  background: #21262d;
+  color: #8b949e;
+}
+
+.sinal-long .status-gatilho {
+  background: #22c55e;
+  color: #052e16;
+}
+
+.sinal-short .status-gatilho {
+  background: #ef4444;
+  color: #ffffff;
+}
 
 .btn-remover {
-  background: #da3633;
-  padding: 4px 8px;
-  font-size: 0.8rem;
+  background: rgba(0, 0, 0, 0.4);
+  color: #cbd5e1;
+  padding: 2px 7px;
+  font-size: 0.75rem;
+  border-radius: 4px;
 }
 
-@keyframes piscar {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+@keyframes pulsarVerde {
+  0%, 100% { box-shadow: 0 0 12px rgba(34, 197, 94, 0.4); }
+  50% { box-shadow: 0 0 24px rgba(34, 197, 94, 0.85); }
+}
+
+@keyframes pulsarVermelho {
+  0%, 100% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.4); }
+  50% { box-shadow: 0 0 24px rgba(239, 68, 68, 0.85); }
 }
