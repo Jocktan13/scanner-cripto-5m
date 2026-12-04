@@ -58,12 +58,17 @@ function calcularEMA(fechamentos, periodo) {
   return ema;
 }
 
+// Busca velas na API Pública de Futuros da Bybit (sem bloqueio no navegador)
 async function buscarVelas(par, intervalo, limite = 50) {
-  const url = `https://binance.com{par}&interval=${intervalo}&limit=${limite}`;
+  const url = `https://bybit.com{par}&interval=${intervalo}&limit=${limite}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error('Par inválido');
-  const dados = await res.json();
-  return dados.map(v => ({
+  if (!res.ok) throw new Error('Erro de rede');
+  const json = await res.json();
+  if (!json.result || !json.result.list || json.result.list.length === 0) {
+    throw new Error('Par inválido');
+  }
+  // A Bybit retorna da mais recente para a mais antiga, então invertemos (.reverse())
+  return json.result.list.reverse().map(v => ({
     abertura: parseFloat(v[1]),
     maxima: parseFloat(v[2]),
     minima: parseFloat(v[3]),
@@ -73,9 +78,9 @@ async function buscarVelas(par, intervalo, limite = 50) {
 
 async function analisarPar(par) {
   const [v1h, v15m, v5m] = await Promise.all([
-    buscarVelas(par, '1h'),
-    buscarVelas(par, '15m'),
-    buscarVelas(par, '5m')
+    buscarVelas(par, '60'),
+    buscarVelas(par, '15'),
+    buscarVelas(par, '5')
   ]);
 
   const precoAtual = v5m[v5m.length - 1].fechamento;
@@ -133,6 +138,11 @@ async function atualizarScanner() {
     const brutos = await Promise.all(pares.map(par => analisarPar(par).catch(() => null)));
     const resultados = brutos.filter(r => r !== null);
 
+    if (resultados.length === 0) {
+      status.textContent = '⚠️ Sem resposta da API. Verifique sua conexão ou tente recarregar.';
+      return;
+    }
+
     // Coloca os pares com sinal ativo primeiro no topo da tela
     resultados.sort((a, b) => (b.gatilho5m ? 1 : 0) - (a.gatilho5m ? 1 : 0));
 
@@ -174,9 +184,9 @@ async function atualizarScanner() {
       grade.appendChild(card);
     });
 
-    status.textContent = `Última atualização: ${new Date().toLocaleTimeString()} (ciclo de 15s)`;
+    status.textContent = `Última atualização: ${new Date().toLocaleTimeString()} (${resultados.length} pares ativos)`;
   } catch (e) {
-    status.textContent = 'Erro ao conectar na Binance API. Tentando novamente...';
+    status.textContent = 'Erro ao conectar na API. Tentando novamente...';
   }
 }
 
