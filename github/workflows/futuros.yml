@@ -1,4 +1,3 @@
-
 name: Futuros 5M Nuvem
 
 on:
@@ -16,4 +15,3 @@ jobs:
         with:
           node-version: '20'
       - run: node futuros.js
-      
