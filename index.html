@@ -14,11 +14,15 @@
   .add-row { display: flex; gap: 6px; margin-bottom: 8px; }
   .inp { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; color: #eaecef; font-size: 0.82rem; min-width: 0; }
   .abtn { padding: 8px 12px; border-radius: 6px; border: none; background: #f0b90b; color: #0b0e11; font-weight: bold; font-size: 0.82rem; cursor: pointer; }
+  .sbtn { padding: 4px 8px; border-radius: 5px; border: 1px solid #2b3139; background: #161a1e; color: #eaecef; font-size: 0.72rem; cursor: pointer; }
   .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
   .rlbl { font-size: 0.72rem; color: #848e9c; margin-bottom: 3px; display: block; }
-  .coins { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-height: 110px; overflow-y: auto; margin-bottom: 10px; }
-  .cbtn { padding: 6px 2px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; color: #848e9c; font-size: 0.72rem; font-weight: bold; cursor: pointer; }
+  .coins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 135px; overflow-y: auto; margin: 8px 0 10px 0; }
+  .citem { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; font-size: 0.73rem; font-weight: bold; color: #848e9c; }
+  .citem input { accent-color: #f0b90b; margin: 0; cursor: pointer; }
+  .citem span { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
   .c-on { border-color: #f0b90b; color: #f0b90b; background: rgba(240,185,11,0.18); }
+  .c-off { opacity: 0.45; }
   .c-long { border-color: #0ecb81; color: #fff; background: rgba(14,203,129,0.28); }
   .c-short { border-color: #f6465d; color: #fff; background: rgba(246,70,93,0.28); }
   .price { font-size: 1.8rem; font-weight: bold; margin: 6px 0; }
@@ -47,15 +51,22 @@
     <div><span class="rlbl">Risco p/ Trade (%)</span><input id="inpRisco" class="inp" type="number" step="0.5" value="1.5" onchange="saveCfg()"></div>
   </div>
   <div class="add-row">
-    <input id="inpPar" class="inp" style="text-transform:uppercase" type="text" placeholder="Add par (ex: SUI ou PEPE)">
+    <input id="inpPar" class="inp" style="text-transform:uppercase" type="text" placeholder="Add par (ex: PAXG ou SUI)">
     <button class="abtn" onclick="addPar()">+ Par</button>
   </div>
   <div class="add-row">
     <input id="inpNtfy" class="inp" type="text" placeholder="Tópico ntfy (ex: futuros_jocktan)" onchange="saveCfg()">
     <button class="abtn" onclick="testNtfy()">Testar</button>
   </div>
+  <div class="row" style="margin-top:6px;">
+    <span class="rlbl" id="lblSel">Pares ativos: 0</span>
+    <div style="display:flex; gap:5px;">
+      <button class="sbtn" onclick="marcarTodos(true)">Todos</button>
+      <button class="sbtn" onclick="marcarTodos(false)">Limpar</button>
+    </div>
+  </div>
   <div class="coins" id="boxCoins"></div>
-  <div class="row"><h2 id="titPar">BTC/USDT • Futuros Pro</h2><div class="timer" id="relogio">00:00</div></div>
+  <div class="row"><h2 id="titPar">BTC/USDT • Futuros 5M</h2><div class="timer" id="relogio">00:00</div></div>
   <div class="price" id="preco">Carregando...</div>
   <div class="badges" id="indicadores"></div>
 </div>
@@ -75,10 +86,10 @@
   <div class="info">Anti-Overtrading ativo: trava de 30 min por ativo após sinal + exigência de confluência tripla.</div>
 </div>
 <div class="card">
-  <h2 id="titRadar">📡 Radar Confluência (20 Pares)</h2>
+  <h2 id="titRadar">📡 Radar Pares Selecionados</h2>
   <div class="scan-grid" id="painelTodos"></div>
 </div>
-<div class="card"><button id="bLive" class="btn" onclick="toggleLive()">🔔 Ativar Monitor Futuros Pro + Som</button></div>
+<div class="card"><button id="bLive" class="btn" onclick="toggleLive()">🔊 Monitor + ntfy Ativos (Toque p/ Som)</button></div>
 <script>
 var BASE_PARES = [
   'BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT',
@@ -86,6 +97,11 @@ var BASE_PARES = [
 ];
 var extras = JSON.parse(localStorage.getItem('futuros_extras') || '[]');
 var PARES = BASE_PARES.concat(extras);
+var ativosSel = JSON.parse(localStorage.getItem('futuros_ativos_sel') || 'null');
+if (!ativosSel) {
+  ativosSel = {};
+  for (var i = 0; i < PARES.length; i++) ativosSel[PARES[i]] = true;
+}
 var timer = null, par = 'BTCUSDT', segRest = 300, ultBloco = null, alertaChave = '';
 var cooldownMap = JSON.parse(localStorage.getItem('futuros_cooldown') || '{}');
 
@@ -93,6 +109,18 @@ function saveCfg() {
   localStorage.setItem('futuros_ntfy', document.getElementById('inpNtfy').value.trim());
   localStorage.setItem('futuros_banca', document.getElementById('inpBanca').value);
   localStorage.setItem('futuros_risco', document.getElementById('inpRisco').value);
+  analisar();
+}
+function toggleCheck(s) {
+  ativosSel[s] = !ativosSel[s];
+  localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel));
+  drawCoins();
+  analisar();
+}
+function marcarTodos(estado) {
+  for (var i = 0; i < PARES.length; i++) ativosSel[PARES[i]] = estado;
+  localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel));
+  drawCoins();
   analisar();
 }
 function pushNtfy(tit, msg) {
@@ -109,30 +137,36 @@ function testNtfy() {
   var t = localStorage.getItem('futuros_ntfy') || '';
   if (!t) { alert('Digite o tópico ntfy primeiro.'); return; }
   pushNtfy('Teste Futuros Pro', 'Confluencia 1H+15M+5M conectada!');
-  alert('Teste enviado para ntfy.sh/' + t);
+  alert('Notificação enviada para ntfy.sh/' + t);
 }
 function drawCoins(map) {
-  var h = '';
+  var h = '', qtd = 0;
   for (var i = 0; i < PARES.length; i++) {
-    var s = PARES[i], cls = s === par ? 'cbtn c-on' : (map && map[s] === 'LONG' ? 'cbtn c-long' : (map && map[s] === 'SHORT' ? 'cbtn c-short' : 'cbtn'));
-    h += '<button class="' + cls + '" onclick="setPar(\'' + s + '\')">' + s.replace('USDT', '') + '</button>';
+    var s = PARES[i], on = !!ativosSel[s];
+    if (on) qtd++;
+    var cls = 'citem' + (s === par ? ' c-on' : '') + (!on ? ' c-off' : '') + (map && map[s] === 'LONG' ? ' c-long' : (map && map[s] === 'SHORT' ? ' c-short' : ''));
+    h += '<div class="' + cls + '">' +
+         '<input type="checkbox" ' + (on ? 'checked' : '') + ' onchange="toggleCheck(\'' + s + '\')">' +
+         '<span onclick="setPar(\'' + s + '\')">' + s.replace('USDT', '') + '</span></div>';
   }
   document.getElementById('boxCoins').innerHTML = h;
-  document.getElementById('titRadar').innerText = '📡 Radar Confluência (' + PARES.length + ' Pares)';
+  document.getElementById('lblSel').innerText = 'Analisando: ' + qtd + ' de ' + PARES.length + ' pares';
+  document.getElementById('titRadar').innerText = '📡 Radar Selecionados (' + qtd + ' Pares)';
 }
 async function addPar() {
   var inp = document.getElementById('inpPar'), v = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!v) return;
   if (!v.endsWith('USDT')) v += 'USDT';
-  if (PARES.indexOf(v) !== -1) { inp.value = ''; setPar(v); return; }
+  if (PARES.indexOf(v) !== -1) { inp.value = ''; ativosSel[v] = true; localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel)); setPar(v); return; }
   var teste = await fetchKlines(v, '5m', 10);
   if (!teste) { alert('Par inválido na Binance.'); return; }
   extras.push(v); localStorage.setItem('futuros_extras', JSON.stringify(extras));
-  PARES.push(v); inp.value = ''; setPar(v);
+  PARES.push(v); ativosSel[v] = true; localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel));
+  inp.value = ''; setPar(v);
 }
 function setPar(p) {
   par = p; drawCoins();
-  document.getElementById('titPar').innerText = p.replace('USDT', '/USDT') + ' • Futuros Pro';
+  document.getElementById('titPar').innerText = p.replace('USDT', '/USDT') + ' • Futuros 5M';
   analisar();
 }
 function beep() {
@@ -202,7 +236,6 @@ function avaliarConfluencia(simb, v5, v15, v1h) {
   var pavInf = (Math.min(ult.o, ult.c) - ult.l) / rng, pavSup = (ult.h - Math.max(ult.o, ult.c)) / rng;
 
   var sinal = null;
-  // Exige Confluência Tripla: 1H + 15M + 5M acima/abaixo da VWAP
   if (t1h === 'ALTA' && t15 === 'ALTA' && ult.c >= vwap) {
     if (ult.c > ult.o && rng >= medRng * 1.15 && pctCorpo >= 0.65 && ult.vol >= medVol * 1.25 && ult.c > max12) {
       sinal = { lado: 'LONG', setup: 'Rompimento c/ Volume', stop: ult.l - medRng * 0.25 };
@@ -222,7 +255,6 @@ function avaliarConfluencia(simb, v5, v15, v1h) {
     }
   }
 
-  // Verifica trava Anti-Overtrading (30 minutos = 1800000 ms)
   var emCooldown = cooldownMap[simb] && (Date.now() - cooldownMap[simb]) < 1800000;
 
   if (sinal) {
@@ -237,7 +269,6 @@ function avaliarConfluencia(simb, v5, v15, v1h) {
     sinal.alvo = sinal.lado === 'LONG' ? ult.c + distPreco * 2 : ult.c - distPreco * 2;
     sinal.posicaoTotal = riscoUSD / distPct;
     sinal.riscoUSD = riscoUSD;
-    // Alavancagem segura: metade do limite de liquidação para evitar violinada
     sinal.alavMax = Math.max(1, Math.min(10, Math.floor(0.5 / distPct)));
     sinal.emCooldown = emCooldown;
   }
@@ -249,7 +280,10 @@ async function analisar() {
   var bloco = Math.floor(Date.now() / 300000);
   var ativos = [], map = {}, grid = '';
 
-  var tarefas = PARES.map(async function(s) {
+  // Consulta apenas os pares marcados (mais o par atualmente aberto na tela)
+  var listaParaConsultar = PARES.filter(function(s) { return !!ativosSel[s] || s === par; });
+
+  var tarefas = listaParaConsultar.map(async function(s) {
     var v5 = await fetchKlines(s, '5m', 300, iniDia);
     var v15 = await fetchKlines(s, '15m', 35);
     var v1h = await fetchKlines(s, '1h', 35);
@@ -260,19 +294,22 @@ async function analisar() {
   for (var i = 0; i < lista.length; i++) {
     var item = lista[i], s = item.simb, r = item.res;
     if (!r) continue;
-    var tag = '--';
-    if (r.sinal && !r.emCooldown && segRest <= 75) {
-      ativos.push({ simb: s, sig: r.sinal });
-      map[s] = r.sinal.lado;
-      tag = r.sinal.lado === 'LONG' ? '🟢 LONG' : '🔴 SHORT';
-    } else if (r.emCooldown) {
-      tag = '⏸️ 30m';
-    } else if (r.t1h === r.t15) {
-      tag = r.t1h === 'ALTA' ? '1H+15 ▲' : '1H+15 ▼';
-    } else {
-      tag = 'Diverg.';
+
+    if (ativosSel[s]) {
+      var tag = '--';
+      if (r.sinal && !r.emCooldown && segRest <= 75) {
+        ativos.push({ simb: s, sig: r.sinal });
+        map[s] = r.sinal.lado;
+        tag = r.sinal.lado === 'LONG' ? '🟢 LONG' : '🔴 SHORT';
+      } else if (r.emCooldown) {
+        tag = '⏸️ 30m';
+      } else if (r.t1h === r.t15) {
+        tag = r.t1h === 'ALTA' ? '1H+15 ▲' : '1H+15 ▼';
+      } else {
+        tag = 'Diverg.';
+      }
+      grid += '<div class="scan-item" onclick="setPar(\'' + s + '\')"><strong>' + s.replace('USDT', '') + '</strong><span>' + tag + '</span></div>';
     }
-    grid += '<div class="scan-item" onclick="setPar(\'' + s + '\')"><strong>' + s.replace('USDT', '') + '</strong><span>' + tag + '</span></div>';
 
     if (s === par) {
       document.getElementById('preco').innerText = usd(r.preco);
@@ -294,7 +331,7 @@ async function analisar() {
         document.getElementById('pLoss').innerText = '-US$ ' + r.sinal.riscoUSD.toFixed(2);
       } else if (r.emCooldown) {
         box.className = 'alert';
-        box.innerHTML = '⏸️ <strong>Trava Anti-Overtrading:</strong> ' + s.replace('USDT', '/USDT') + ' disparou sinal recentemente. Aguardando 30 min para evitar entradas repetidas.';
+        box.innerHTML = '⏸️ <strong>Trava Anti-Overtrading:</strong> ' + s.replace('USDT', '/USDT') + ' disparou sinal recentemente. Aguardando 30 min.';
       } else {
         box.className = 'alert';
         var msgConf = r.t1h !== r.t15 ? '1H (' + r.t1h + ') e 15M (' + r.t15 + ') divergentes — sem entrada.' : '1H e 15M alinhados em ' + r.t1h + '. Aguardando gatilho no 5M.';
@@ -306,7 +343,7 @@ async function analisar() {
   }
 
   drawCoins(map);
-  document.getElementById('painelTodos').innerHTML = grid;
+  document.getElementById('painelTodos').innerHTML = grid || '<div class="info" style="grid-column:span 3;">Nenhum par marcado. Marque ao menos uma caixinha acima.</div>';
 
   if (ativos.length > 0 && timer) {
     var nomes = ativos.map(function(a) {
@@ -324,36 +361,18 @@ async function analisar() {
   }
 }
 
-
 function toggleLive() {
   var b = document.getElementById('bLive');
-  if (timer) {
-    clearInterval(timer);
-    timer = null;
-    b.innerText = '🔕 Som Pausado (ntfy Continua Ativo)';
-    b.className = 'btn';
-  } else {
-    beep();
-    analisar();
-    timer = setInterval(analisar, 8000);
-    b.innerText = '🔊 Monitor + Som + ntfy Ativos (8s)';
-    b.className = 'btn btn-on';
-  }
+  if (timer) { clearInterval(timer); timer = null; b.innerText = '🔕 Som Pausado (ntfy Continua Ativo)'; b.className = 'btn'; }
+  else { beep(); analisar(); timer = setInterval(analisar, 8000); b.innerText = '🔊 Monitor + Som + ntfy Ativos (8s)'; b.className = 'btn btn-on'; }
 }
 
 document.getElementById('inpNtfy').value = localStorage.getItem('futuros_ntfy') || '';
 document.getElementById('inpBanca').value = localStorage.getItem('futuros_banca') || '100';
 document.getElementById('inpRisco').value = localStorage.getItem('futuros_risco') || '1.5';
-
-drawCoins();
-setInterval(tick, 1000);
-tick();
-
-// Já inicia a varredura e os envios para o ntfy automaticamente sem precisar clicar no botão
+drawCoins(); setInterval(tick, 1000); tick();
 analisar();
 timer = setInterval(analisar, 8000);
-document.getElementById('bLive').innerText = '🔊 Monitor + ntfy Ativos (Toque p/ Som)';
-document.getElementById('bLive').className = 'btn btn-on';
 </script>
 </body>
 </html>
