@@ -117,18 +117,21 @@ async function rodar() {
     }
   }
 
-  if (alertas.length > 0) {
-    var urlNtfy = ['https:/', 'ntfy.sh', TOPICO_NTFY].join('/');
-    await fetch(urlNtfy, {
-      method: 'POST',
-      headers: {
-        'Title': 'Futuros 5M (' + alertas.length + ' sinal)',
-        'Priority': 'high',
-        'Tags': 'dart'
-      },
-      body: alertas.join('\n\n')
-    });
-  }
+    var msgFinal = alertas.length > 0
+    ? alertas.join('\n\n')
+    : 'Teste Nuvem OK! O GitHub Actions varreu as 21 moedas (incluindo PAXG) e esta conectado ao seu ntfy.';
+
+  var urlNtfy = ['https:/', 'ntfy.sh', TOPICO_NTFY].join('/');
+  await fetch(urlNtfy, {
+    method: 'POST',
+    headers: {
+      'Title': 'Futuros 5M (' + alertas.length + ' sinal)',
+      'Priority': 'high',
+      'Tags': 'dart'
+    },
+    body: msgFinal
+  });
 }
 
 rodar();
+
