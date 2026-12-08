@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Futuros 5M • Confluência Pro</title>
+<title>Futuros 5M • Backtest & Radar</title>
 <style>
   body { font-family: sans-serif; background: #0b0e11; color: #eaecef; margin: 0; padding: 14px; display: flex; flex-direction: column; align-items: center; }
   .card { background: #1e2329; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; margin-bottom: 12px; box-sizing: border-box; }
@@ -15,9 +15,10 @@
   .inp { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; color: #eaecef; font-size: 0.82rem; min-width: 0; }
   .abtn { padding: 8px 12px; border-radius: 6px; border: none; background: #f0b90b; color: #0b0e11; font-weight: bold; font-size: 0.82rem; cursor: pointer; }
   .sbtn { padding: 4px 8px; border-radius: 5px; border: 1px solid #2b3139; background: #161a1e; color: #eaecef; font-size: 0.72rem; cursor: pointer; }
+  .sbtn-on { border-color: #f0b90b; color: #f0b90b; }
   .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
   .rlbl { font-size: 0.72rem; color: #848e9c; margin-bottom: 3px; display: block; }
-  .coins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 135px; overflow-y: auto; margin: 8px 0 10px 0; }
+  .coins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 125px; overflow-y: auto; margin: 8px 0 10px 0; }
   .citem { display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-radius: 6px; border: 1px solid #2b3139; background: #161a1e; font-size: 0.73rem; font-weight: bold; color: #848e9c; }
   .citem input { accent-color: #f0b90b; margin: 0; cursor: pointer; }
   .citem span { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
@@ -37,7 +38,16 @@
   .tbox { background: #161a1e; padding: 8px 4px; border-radius: 7px; border: 1px solid #2b3139; }
   .tlbl { font-size: 0.68rem; color: #848e9c; }
   .tval { font-size: 0.84rem; font-weight: bold; margin-top: 2px; }
-  .scan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 150px; overflow-y: auto; margin-top: 8px; font-size: 0.74rem; }
+  .hist-list { max-height: 230px; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .hitem { background: #161a1e; border: 1px solid #2b3139; border-radius: 8px; padding: 9px 10px; font-size: 0.78rem; }
+  .h-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .h-bot { display: flex; justify-content: space-between; align-items: center; color: #848e9c; font-size: 0.73rem; }
+  .c5-row { display: flex; gap: 3px; align-items: center; }
+  .c5-box { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .c5-g { background: #0ecb81; }
+  .c5-r { background: #f6465d; }
+  .c5-n { background: #2b3139; }
+  .scan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 130px; overflow-y: auto; margin-top: 8px; font-size: 0.74rem; }
   .scan-item { background: #161a1e; padding: 6px 7px; border-radius: 6px; border: 1px solid #2b3139; display: flex; justify-content: space-between; cursor: pointer; }
   .info { font-size: 0.75rem; color: #848e9c; margin-top: 6px; line-height: 1.4; }
   .btn { width: 100%; padding: 13px; border: none; border-radius: 8px; background: #f0b90b; color: #0b0e11; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
@@ -70,9 +80,27 @@
   <div class="price" id="preco">Carregando...</div>
   <div class="badges" id="indicadores"></div>
 </div>
+
 <div class="card">
-  <h2>🎯 Confluência (1H + 15M + 5M) & Gestão</h2>
-  <div class="alert" id="alerta">Verificando alinhamento triplo (1H + 15M + 5M)...</div>
+  <h2>📊 Desempenho da Sessão (Desde 00:00 UTC)</h2>
+  <div class="trade-box">
+    <div class="tbox"><div class="tlbl">SINAIS HOJE</div><div class="tval" id="btTotal" style="color:#f0b90b">0</div><div class="tlbl" id="btLados">0L / 0S</div></div>
+    <div class="tbox"><div class="tlbl">DERAM CERTO</div><div class="tval" id="btWins" style="color:#0ecb81">0 (0%)</div><div class="tlbl" id="btLoss">0 Stops</div></div>
+    <div class="tbox"><div class="tlbl">5 VELAS A FAVOR</div><div class="tval" id="bt5v" style="color:#38bdf8">0%</div><div class="tlbl">média pós-sinal</div></div>
+  </div>
+  <div class="row" style="margin-top:10px;">
+    <span class="rlbl">Últimas entradas & 5 velas seguintes:</span>
+    <div style="display:flex; gap:4px;">
+      <button id="fTodos" class="sbtn sbtn-on" onclick="setFiltroHist('TODOS')">Todos</button>
+      <button id="fAtual" class="sbtn" onclick="setFiltroHist('ATUAL')">Só Moeda</button>
+    </div>
+  </div>
+  <div class="hist-list" id="listaBacktest"><div class="info">Calculando entradas da sessão...</div></div>
+</div>
+
+<div class="card">
+  <h2>🎯 Radar Ao Vivo (1H + 15M + 5M)</h2>
+  <div class="alert" id="alerta">Verificando alinhamento triplo...</div>
   <div class="trade-box">
     <div class="tbox"><div class="tlbl">ENTRADA</div><div class="tval" id="pEnt">--</div></div>
     <div class="tbox"><div class="tlbl" style="color:#f6465d">STOP LOSS</div><div class="tval" id="pStop" style="color:#f6465d">--</div></div>
@@ -83,17 +111,17 @@
     <div class="tbox"><div class="tlbl">ALAVANC. MÁX</div><div class="tval" id="pAlav">--</div></div>
     <div class="tbox"><div class="tlbl">RISCO EM US$</div><div class="tval" id="pLoss">--</div></div>
   </div>
-  <div class="info">Anti-Overtrading ativo: trava de 30 min por ativo após sinal + exigência de confluência tripla.</div>
 </div>
+
 <div class="card">
-  <h2 id="titRadar">📡 Radar Pares Selecionados</h2>
+  <h2 id="titRadar">📡 Status dos Pares Selecionados</h2>
   <div class="scan-grid" id="painelTodos"></div>
 </div>
 <div class="card"><button id="bLive" class="btn" onclick="toggleLive()">🔊 Monitor + ntfy Ativos (Toque p/ Som)</button></div>
 <script>
 var BASE_PARES = [
-  'BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT','DOTUSDT',
-  'LTCUSDT','BCHUSDT','NEARUSDT','APTUSDT','OPUSDT','ARBUSDT','INJUSDT','SUIUSDT','TIAUSDT','PEPEUSDT'
+  'PAXGUSDT','BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','LINKUSDT',
+  'DOTUSDT','LTCUSDT','BCHUSDT','NEARUSDT','APTUSDT','OPUSDT','ARBUSDT','INJUSDT','SUIUSDT','TIAUSDT','PEPEUSDT'
 ];
 var extras = JSON.parse(localStorage.getItem('futuros_extras') || '[]');
 var PARES = BASE_PARES.concat(extras);
@@ -102,7 +130,7 @@ if (!ativosSel) {
   ativosSel = {};
   for (var i = 0; i < PARES.length; i++) ativosSel[PARES[i]] = true;
 }
-var timer = null, par = 'BTCUSDT', segRest = 300, ultBloco = null, alertaChave = '';
+var timer = null, par = 'BTCUSDT', filtroHist = 'TODOS', segRest = 300, ultBloco = null, alertaChave = '';
 var cooldownMap = JSON.parse(localStorage.getItem('futuros_cooldown') || '{}');
 
 function saveCfg() {
@@ -111,17 +139,21 @@ function saveCfg() {
   localStorage.setItem('futuros_risco', document.getElementById('inpRisco').value);
   analisar();
 }
+function setFiltroHist(f) {
+  filtroHist = f;
+  document.getElementById('fTodos').className = f === 'TODOS' ? 'sbtn sbtn-on' : 'sbtn';
+  document.getElementById('fAtual').className = f === 'ATUAL' ? 'sbtn sbtn-on' : 'sbtn';
+  analisar();
+}
 function toggleCheck(s) {
   ativosSel[s] = !ativosSel[s];
   localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel));
-  drawCoins();
-  analisar();
+  drawCoins(); analisar();
 }
 function marcarTodos(estado) {
   for (var i = 0; i < PARES.length; i++) ativosSel[PARES[i]] = estado;
   localStorage.setItem('futuros_ativos_sel', JSON.stringify(ativosSel));
-  drawCoins();
-  analisar();
+  drawCoins(); analisar();
 }
 function pushNtfy(tit, msg) {
   var t = localStorage.getItem('futuros_ntfy') || '';
@@ -151,7 +183,7 @@ function drawCoins(map) {
   }
   document.getElementById('boxCoins').innerHTML = h;
   document.getElementById('lblSel').innerText = 'Analisando: ' + qtd + ' de ' + PARES.length + ' pares';
-  document.getElementById('titRadar').innerText = '📡 Radar Selecionados (' + qtd + ' Pares)';
+  document.getElementById('titRadar').innerText = '📡 Status Pares Selecionados (' + qtd + ')';
 }
 async function addPar() {
   var inp = document.getElementById('inpPar'), v = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -190,6 +222,10 @@ function usd(v) {
   var d = v < 0.001 ? 8 : (v < 1 ? 5 : (v < 10 ? 4 : 2));
   return 'US$ ' + v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
+function horaStr(ms) {
+  var d = new Date(ms);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
 async function fetchKlines(simb, intv, lim, startMs) {
   try {
     var u = new URL(['https:/', 'data-api.binance.vision', 'api', 'v3', 'klines'].join('/'));
@@ -199,7 +235,7 @@ async function fetchKlines(simb, intv, lim, startMs) {
     if (!r.ok) return null;
     var j = await r.json();
     return Array.isArray(j) ? j.map(function(v) {
-      return { o: parseFloat(v.at(1)), h: parseFloat(v.at(2)), l: parseFloat(v.at(3)), c: parseFloat(v.at(4)), vol: parseFloat(v.at(5)) };
+      return { t: v.at(0), o: parseFloat(v.at(1)), h: parseFloat(v.at(2)), l: parseFloat(v.at(3)), c: parseFloat(v.at(4)), vol: parseFloat(v.at(5)) };
     }) : null;
   } catch (e) { return null; }
 }
@@ -216,16 +252,11 @@ function calcVWAP(velas) {
   }
   return vol > 0 ? pv / vol : velas[velas.length - 1].c;
 }
-function avaliarConfluencia(simb, v5, v15, v1h) {
-  if (!v5 || v5.length < 25 || !v15 || v15.length < 25 || !v1h || v1h.length < 25) return null;
-  var ult = v5[v5.length - 1];
-  var ema9 = calcEMA(v5.slice(-20), 9), ema21 = calcEMA(v5.slice(-30), 21);
-  var vwap = calcVWAP(v5);
-  var ema15 = calcEMA(v15.slice(-30), 21), ema1h = calcEMA(v1h.slice(-30), 21);
-  var t15 = v15[v15.length - 1].c >= ema15 ? 'ALTA' : 'BAIXA';
-  var t1h = v1h[v1h.length - 1].c >= ema1h ? 'ALTA' : 'BAIXA';
-
-  var s12 = v5.slice(-13, -1), sRng = 0, sVol = 0, min12 = Infinity, max12 = -Infinity;
+function checarGatilhoNoIndice(v5, idx, vwap, t15, t1h) {
+  if (idx < 22) return null;
+  var ult = v5[idx];
+  var ema9 = calcEMA(v5.slice(idx - 19, idx + 1), 9), ema21 = calcEMA(v5.slice(idx - 21, idx + 1), 21);
+  var s12 = v5.slice(idx - 12, idx), sRng = 0, sVol = 0, min12 = Infinity, max12 = -Infinity;
   for (var i = 0; i < s12.length; i++) {
     sRng += (s12[i].h - s12[i].l); sVol += s12[i].vol;
     if (s12[i].l < min12) min12 = s12[i].l;
@@ -238,56 +269,95 @@ function avaliarConfluencia(simb, v5, v15, v1h) {
   var sinal = null;
   if (t1h === 'ALTA' && t15 === 'ALTA' && ult.c >= vwap) {
     if (ult.c > ult.o && rng >= medRng * 1.15 && pctCorpo >= 0.65 && ult.vol >= medVol * 1.25 && ult.c > max12) {
-      sinal = { lado: 'LONG', setup: 'Rompimento c/ Volume', stop: ult.l - medRng * 0.25 };
+      sinal = { lado: 'LONG', setup: 'Rompimento c/ Vol', stop: ult.l - medRng * 0.25 };
     } else if (ult.l <= ema21 + medRng * 0.25 && ult.c > ema9 && pavInf >= 0.45 && ult.c > ult.o) {
-      sinal = { lado: 'LONG', setup: 'Pullback EMA21/VWAP', stop: ult.l - medRng * 0.3 };
+      sinal = { lado: 'LONG', setup: 'Pullback EMA21', stop: ult.l - medRng * 0.3 };
     } else if (ult.l < min12 && ult.c > min12 && pavInf >= 0.50) {
-      sinal = { lado: 'LONG', setup: 'Sweep de Liquidez', stop: ult.l - medRng * 0.25 };
+      sinal = { lado: 'LONG', setup: 'Sweep Fundo', stop: ult.l - medRng * 0.25 };
     }
   }
   if (!sinal && t1h === 'BAIXA' && t15 === 'BAIXA' && ult.c <= vwap) {
     if (ult.c < ult.o && rng >= medRng * 1.15 && pctCorpo >= 0.65 && ult.vol >= medVol * 1.25 && ult.c < min12) {
-      sinal = { lado: 'SHORT', setup: 'Rompimento Baixa c/ Vol', stop: ult.h + medRng * 0.25 };
+      sinal = { lado: 'SHORT', setup: 'Rompimento c/ Vol', stop: ult.h + medRng * 0.25 };
     } else if (ult.h >= ema21 - medRng * 0.25 && ult.c < ema9 && pavSup >= 0.45 && ult.c < ult.o) {
-      sinal = { lado: 'SHORT', setup: 'Pullback EMA21/VWAP', stop: ult.h + medRng * 0.3 };
+      sinal = { lado: 'SHORT', setup: 'Pullback EMA21', stop: ult.h + medRng * 0.3 };
     } else if (ult.h > max12 && ult.c < max12 && pavSup >= 0.50) {
-      sinal = { lado: 'SHORT', setup: 'Sweep de Topo', stop: ult.h + medRng * 0.25 };
+      sinal = { lado: 'SHORT', setup: 'Sweep Topo', stop: ult.h + medRng * 0.25 };
     }
   }
-
-  var emCooldown = cooldownMap[simb] && (Date.now() - cooldownMap[simb]) < 1800000;
-
   if (sinal) {
+    var dist = Math.max(Math.abs(ult.c - sinal.stop), medRng * 0.5);
+    sinal.entrada = ult.c;
+    sinal.stop = sinal.lado === 'LONG' ? ult.c - dist : ult.c + dist;
+    sinal.alvo = sinal.lado === 'LONG' ? ult.c + dist * 2 : ult.c - dist * 2;
+  }
+  return sinal;
+}
+
+function processarSessaoPar(simb, v5, v15, v1h) {
+  if (!v5 || v5.length < 25 || !v15 || v15.length < 25 || !v1h || v1h.length < 25) return null;
+  var ema15 = calcEMA(v15.slice(-30), 21), ema1h = calcEMA(v1h.slice(-30), 21);
+  var t15 = v15[v15.length - 1].c >= ema15 ? 'ALTA' : 'BAIXA';
+  var t1h = v1h[v1h.length - 1].c >= ema1h ? 'ALTA' : 'BAIXA';
+  var vwap = calcVWAP(v5), ema21 = calcEMA(v5.slice(-30), 21);
+
+  var hist = [], ultimoIdxSinal = -10;
+  for (var k = 22; k < v5.length - 1; k++) {
+    if (k - ultimoIdxSinal < 6) continue;
+    var vwK = calcVWAP(v5.slice(0, k + 1));
+    var sigK = checarGatilhoNoIndice(v5, k, vwK, t15, t1h);
+    if (!sigK) continue;
+    ultimoIdxSinal = k;
+
+    var status = 'ABERTO', cores5 = [], aFavor5 = 0;
+    for (var f = 1; f <= 12 && (k + f) < v5.length - 1; f++) {
+      var vf = v5[k + f];
+      if (f <= 5) {
+        var ehVerde = vf.c >= vf.o;
+        cores5.push(ehVerde ? 'G' : 'R');
+        if ((sigK.lado === 'LONG' && ehVerde) || (sigK.lado === 'SHORT' && !ehVerde)) aFavor5++;
+      }
+      if (status === 'ABERTO') {
+        if (sigK.lado === 'LONG') {
+          if (vf.l <= sigK.stop) status = 'STOP';
+          else if (vf.h >= sigK.alvo) status = 'ALVO';
+        } else {
+          if (vf.h >= sigK.stop) status = 'STOP';
+          else if (vf.l <= sigK.alvo) status = 'ALVO';
+        }
+      }
+    }
+    hist.push({
+      simb: simb, hora: horaStr(v5[k].t), t: v5[k].t, lado: sigK.lado, setup: sigK.setup,
+      status: status, cores5: cores5, aFavor5: aFavor5
+    });
+  }
+
+  var sinalVivo = checarGatilhoNoIndice(v5, v5.length - 1, vwap, t15, t1h);
+  var emCooldown = cooldownMap[simb] && (Date.now() - cooldownMap[simb]) < 1800000;
+  if (sinalVivo) {
     var banca = parseFloat(document.getElementById('inpBanca').value) || 100;
     var riscoPct = parseFloat(document.getElementById('inpRisco').value) || 1.5;
     var riscoUSD = banca * (riscoPct / 100);
-    var distPreco = Math.max(Math.abs(ult.c - sinal.stop), medRng * 0.5);
-    var distPct = distPreco / ult.c;
-
-    sinal.entrada = ult.c;
-    sinal.stop = sinal.lado === 'LONG' ? ult.c - distPreco : ult.c + distPreco;
-    sinal.alvo = sinal.lado === 'LONG' ? ult.c + distPreco * 2 : ult.c - distPreco * 2;
-    sinal.posicaoTotal = riscoUSD / distPct;
-    sinal.riscoUSD = riscoUSD;
-    sinal.alavMax = Math.max(1, Math.min(10, Math.floor(0.5 / distPct)));
-    sinal.emCooldown = emCooldown;
+    var distPct = Math.abs(sinalVivo.entrada - sinalVivo.stop) / sinalVivo.entrada;
+    sinalVivo.posicaoTotal = riscoUSD / distPct;
+    sinalVivo.riscoUSD = riscoUSD;
+    sinalVivo.alavMax = Math.max(1, Math.min(10, Math.floor(0.5 / distPct)));
+    sinalVivo.emCooldown = emCooldown;
   }
-  return { preco: ult.c, t1h: t1h, t15: t15, vwap: vwap, ema21: ema21, sinal: sinal, emCooldown: emCooldown };
+  return { preco: v5[v5.length - 1].c, t1h: t1h, t15: t15, vwap: vwap, ema21: ema21, sinal: sinalVivo, emCooldown: emCooldown, hist: hist };
 }
-
 async function analisar() {
   var d = new Date(), iniDia = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0);
   var bloco = Math.floor(Date.now() / 300000);
-  var ativos = [], map = {}, grid = '';
+  var ativos = [], map = {}, grid = '', todosHistoricos = [];
 
-  // Consulta apenas os pares marcados (mais o par atualmente aberto na tela)
   var listaParaConsultar = PARES.filter(function(s) { return !!ativosSel[s] || s === par; });
-
   var tarefas = listaParaConsultar.map(async function(s) {
     var v5 = await fetchKlines(s, '5m', 300, iniDia);
     var v15 = await fetchKlines(s, '15m', 35);
     var v1h = await fetchKlines(s, '1h', 35);
-    return { simb: s, res: avaliarConfluencia(s, v5, v15, v1h) };
+    return { simb: s, res: processarSessaoPar(s, v5, v15, v1h) };
   });
 
   var lista = await Promise.all(tarefas);
@@ -296,6 +366,7 @@ async function analisar() {
     if (!r) continue;
 
     if (ativosSel[s]) {
+      todosHistoricos = todosHistoricos.concat(r.hist);
       var tag = '--';
       if (r.sinal && !r.emCooldown && segRest <= 75) {
         ativos.push({ simb: s, sig: r.sinal });
@@ -331,7 +402,7 @@ async function analisar() {
         document.getElementById('pLoss').innerText = '-US$ ' + r.sinal.riscoUSD.toFixed(2);
       } else if (r.emCooldown) {
         box.className = 'alert';
-        box.innerHTML = '⏸️ <strong>Trava Anti-Overtrading:</strong> ' + s.replace('USDT', '/USDT') + ' disparou sinal recentemente. Aguardando 30 min.';
+        box.innerHTML = '⏸️ <strong>Trava Anti-Overtrading:</strong> ' + s.replace('USDT', '/USDT') + ' disparou sinal recentemente.';
       } else {
         box.className = 'alert';
         var msgConf = r.t1h !== r.t15 ? '1H (' + r.t1h + ') e 15M (' + r.t15 + ') divergentes — sem entrada.' : '1H e 15M alinhados em ' + r.t1h + '. Aguardando gatilho no 5M.';
@@ -342,8 +413,40 @@ async function analisar() {
     }
   }
 
+  var baseHist = filtroHist === 'ATUAL' ? todosHistoricos.filter(function(x) { return x.simb === par; }) : todosHistoricos;
+  baseHist.sort(function(a, b) { return b.t - a.t; });
+
+  var totSinais = baseHist.length, longs = 0, shorts = 0, wins = 0, losses = 0, soma5v = 0, qtdCom5v = 0, htmlHist = '';
+  for (var h = 0; h < baseHist.length; h++) {
+    var it = baseHist[h];
+    if (it.lado === 'LONG') longs++; else shorts++;
+    if (it.status === 'ALVO') wins++;
+    if (it.status === 'STOP') losses++;
+    if (it.cores5.length > 0) { soma5v += (it.aFavor5 / it.cores5.length) * 100; qtdCom5v++; }
+
+    var quadrados = '';
+    for (var q = 0; q < 5; q++) {
+      var c = it.cores5[q];
+      var clsQ = c === 'G' ? 'c5-box c5-g' : (c === 'R' ? 'c5-box c5-r' : 'c5-box c5-n');
+      quadrados += '<span class="' + clsQ + '"></span>';
+    }
+    var badgeRes = it.status === 'ALVO' ? '<strong style="color:#0ecb81">✅ ALVO</strong>' : (it.status === 'STOP' ? '<strong style="color:#f6465d">❌ STOP</strong>' : '<strong style="color:#f0b90b">⏳ EM CURSO</strong>');
+    var corLado = it.lado === 'LONG' ? '#0ecb81' : '#f6465d';
+
+    htmlHist += '<div class="hitem"><div class="h-top"><span><strong>' + it.hora + '</strong> • ' + it.simb.replace('USDT', '') + ' <strong style="color:' + corLado + '">' + it.lado + '</strong></span>' + badgeRes + '</div>' +
+                '<div class="h-bot"><span>' + it.setup + '</span><div class="c5-row">' + quadrados + ' (' + it.aFavor5 + '/' + it.cores5.length + ')</div></div></div>';
+  }
+
+  var fechados = wins + losses;
+  document.getElementById('btTotal').innerText = totSinais;
+  document.getElementById('btLados').innerText = longs + ' Alta / ' + shorts + ' Baixa';
+  document.getElementById('btWins').innerText = wins + ' (' + (fechados > 0 ? Math.round((wins / fechados) * 100) : 0) + '%)';
+  document.getElementById('btLoss').innerText = losses + ' Stops';
+  document.getElementById('bt5v').innerText = (qtdCom5v > 0 ? Math.round(soma5v / qtdCom5v) : 0) + '%';
+  document.getElementById('listaBacktest').innerHTML = htmlHist || '<div class="info">Nenhuma entrada de confluência hoje nos pares selecionados.</div>';
+
   drawCoins(map);
-  document.getElementById('painelTodos').innerHTML = grid || '<div class="info" style="grid-column:span 3;">Nenhum par marcado. Marque ao menos uma caixinha acima.</div>';
+  document.getElementById('painelTodos').innerHTML = grid || '<div class="info" style="grid-column:span 3;">Marque ao menos um par acima.</div>';
 
   if (ativos.length > 0 && timer) {
     var nomes = ativos.map(function(a) {
